@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.5.1
 // - protoc             (unknown)
-// source: api/booking/v1/booking.proto
+// source: booking/v1/booking.proto
 
 package bookingv1
 
@@ -155,5 +155,5 @@ var BookingService_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "api/booking/v1/booking.proto",
+	Metadata: "booking/v1/booking.proto",
 }
