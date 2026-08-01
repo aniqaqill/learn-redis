@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 1 — See cache-aside and idempotency</title>
+  <link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+  <nav><a href="../reference/redis-booking-cheatsheet.html">Open the quick reference →</a></nav>
+  <p class="eyebrow">Redis booking lab · lesson 0001</p>
+  <h1>See Redis change the path, not the truth</h1>
+  <p class="lede">Your win: produce one cache miss, one cache hit, and one safe booking replay—then explain which system owns each result.</p>
+
+  <section>
+    <h2>1. Predict before running</h2>
+    <div class="quiz" data-quiz>
+      <p>On a warm cache-aside read, which dependency is checked first?</p>
+      <div class="choices">
+        <button data-correct="true" data-success="Yes. PostgreSQL is only needed on a miss." data-retry="Reverse the order: cache-aside begins at the cache.">Check Redis, then PostgreSQL.</button>
+        <button data-correct="false" data-success="" data-retry="Reverse the order: cache-aside begins at the cache.">Check PostgreSQL, then Redis.</button>
+      </div>
+      <p class="feedback" aria-live="polite"></p>
+    </div>
+    <div class="quiz" data-quiz>
+      <p>Which store is authoritative after a process restart or Redis flush?</p>
+      <div class="choices">
+        <button data-correct="true" data-success="Correct. Redis accelerates; PostgreSQL recovers truth." data-retry="Swap those responsibilities and reconsider durability.">Trust PostgreSQL, accelerate Redis.</button>
+        <button data-correct="false" data-success="" data-retry="Swap those responsibilities and reconsider durability.">Trust Redis, accelerate PostgreSQL.</button>
+      </div>
+      <p class="feedback" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Make the paths visible</h2>
+    <p>Start the lab with <code>make up</code>. Then run these in order:</p>
+    <pre><code>curl -i 'http://localhost:8080/v1/events/event-001?source=postgres'
+curl -i 'http://localhost:8080/v1/events/event-001?source=cache'
+curl -i 'http://localhost:8080/v1/events/event-001?source=cache'</code></pre>
+    <div class="grid">
+      <div class="card"><span class="label">Expected</span><strong>BYPASS</strong><br>PostgreSQL is intentionally measured.</div>
+      <div class="card"><span class="label">Expected</span><strong>MISS</strong><br>PostgreSQL supplies data; Redis gets a TTL copy.</div>
+      <div class="card"><span class="label">Expected</span><strong>HIT</strong><br>Redis supplies the same response shape.</div>
+    </div>
+    <p>The source pattern is the official <a href="https://redis.io/docs/latest/develop/use-cases/cache-aside/">Redis cache-aside flow</a>. A TTL bounds staleness; it does not make cached data authoritative.</p>
+  </section>
+
+  <section>
+    <h2>3. Retry a booking safely</h2>
+    <p>Run the request twice without changing its idempotency key:</p>
+    <pre><code>curl -sS -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: lesson-0001' \
+  -d '{"event_id":"event-001","customer_id":"learner","seats":1}' \
+  http://localhost:8080/v1/bookings</code></pre>
+    <p>The first response is created; the second has <code>"replayed": true</code> and the same booking ID. Redis makes this retry fast with a conditional claim, while PostgreSQL keeps a unique durable record. Redis documents the conditional write through <a href="https://redis.io/docs/latest/commands/set/"><code>SET ... NX ... EX</code></a>.</p>
+    <div class="panel"><strong>Desirable difficulty:</strong> change only <code>seats</code> and repeat the same key. Predict the status before running. The service should reject the key reuse instead of replaying the wrong booking.</div>
+  </section>
+
+  <section>
+    <h2>4. Watch, then measure</h2>
+    <p>Open <a href="http://localhost:3000/d/redis-booking-lab">the Grafana dashboard</a>. Repeat the reads and booking. You should see cache ratio, backend p95, request rate, booking outcomes, and remaining inventory move.</p>
+    <p>Now run <code>make bench</code>. Compare every paired run in <code>evidence/latest.json</code>; do not promote the single best run. Prometheus recommends histograms for aggregatable latency distributions, which is why the dashboard uses <code>histogram_quantile</code> for p95 (<a href="https://prometheus.io/docs/practices/histograms/">source</a>).</p>
+  </section>
+
+  <section>
+    <h2>Retrieval check</h2>
+    <ol>
+      <li>Why can a cache hit be fast but still stale?</li>
+      <li>Why does the Lua inventory decrement prevent two callers from seeing the same last seat?</li>
+      <li>What failure window remains between the Redis decrement and PostgreSQL insert?</li>
+    </ol>
+    <p>Answer from memory before opening the <a href="../reference/redis-booking-cheatsheet.html">quick reference</a>. Ask your agent to review your answers or turn the remaining failure window into the next lesson.</p>
+  </section>
+
+  <footer>Primary reading: <a href="https://redis.io/docs/latest/develop/use-cases/cache-aside/">Redis cache-aside</a>. Stop the lab with <code>make down</code>.</footer>
+</main>
+<script src="../assets/quiz.js"></script>
+</body>
+</html>

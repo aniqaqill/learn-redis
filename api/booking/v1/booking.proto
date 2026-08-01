@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package booking.v1;
+
+option go_package = "github.com/aniqaqill/learn-redis/api/booking/v1;bookingv1";
+
+service BookingService {
+  rpc GetEvent(GetEventRequest) returns (GetEventResponse);
+  rpc CreateBooking(CreateBookingRequest) returns (CreateBookingResponse);
+}
+
+message Event {
+  string id = 1;
+  string name = 2;
+  int32 capacity = 3;
+  int32 available_seats = 4;
+}
+
+message Booking {
+  string id = 1;
+  string event_id = 2;
+  string customer_id = 3;
+  int32 seats = 4;
+  string status = 5;
+  string created_at = 6;
+}
+
+message GetEventRequest {
+  string event_id = 1;
+  bool bypass_cache = 2;
+}
+
+message GetEventResponse {
+  Event event = 1;
+  string cache = 2;
+}
+
+message CreateBookingRequest {
+  string event_id = 1;
+  string customer_id = 2;
+  int32 seats = 3;
+  string idempotency_key = 4;
+}
+
+message CreateBookingResponse {
+  Booking booking = 1;
+  bool replayed = 2;
+}

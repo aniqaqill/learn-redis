@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Redis booking quick reference</title>
+  <link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+  <p class="eyebrow">Redis booking lab · quick reference</p>
+  <h1>One page: path, keys, proof</h1>
+
+  <h2>Ownership</h2>
+  <div class="grid">
+    <div class="card"><span class="label">PostgreSQL</span>Events, confirmed bookings, locked capacity check, durable idempotency uniqueness.</div>
+    <div class="card"><span class="label">Redis</span>Cache-aside copy, short claim lease, cached response, atomic inventory counter.</div>
+    <div class="card"><span class="label">Go service</span>Validation, orchestration, compensation, HTTP/gRPC mapping, metrics.</div>
+  </div>
+
+  <h2>Three levels</h2>
+  <ol>
+    <li><strong>Basic:</strong> <code>GET</code>/<code>SET</code> an event JSON value with a TTL.</li>
+    <li><strong>Intermediate:</strong> claim an idempotency key with <code>SET NX</code> and an expiry; release only the matching owner token.</li>
+    <li><strong>Advanced:</strong> run read-check-<code>DECRBY</code> in one short Lua script so inventory cannot oversell under normal operation.</li>
+  </ol>
+
+  <h2>Key shapes</h2>
+  <pre><code>learnredis:cache:event:event-001
+learnredis:idem:lock:&lt;client-key&gt;
+learnredis:idem:result:&lt;client-key&gt;
+learnredis:inventory:event-001</code></pre>
+
+  <h2>Run and inspect</h2>
+  <pre><code>make up
+curl -i 'http://localhost:8080/v1/events/event-001?source=postgres'
+curl -i 'http://localhost:8080/v1/events/event-001?source=cache'
+go run ./cmd/grpc-client -operation get
+make bench
+make down</code></pre>
+
+  <h2>Interpret evidence</h2>
+  <ul>
+    <li><strong>BYPASS:</strong> direct PostgreSQL baseline.</li>
+    <li><strong>MISS:</strong> PostgreSQL read plus cache population.</li>
+    <li><strong>HIT:</strong> Redis served the cached representation.</li>
+    <li><strong>p50:</strong> typical sample; <strong>p95/p99:</strong> tail behavior.</li>
+    <li><strong>Errors:</strong> part of the result—never discard them to improve a chart.</li>
+  </ul>
+
+  <h2>Safety boundaries</h2>
+  <div class="panel warning">
+    The lab compensates Redis when the SQL transaction returns an error. A process crash between the atomic decrement and SQL persistence can still make Redis under-report availability, but PostgreSQL's locked capacity check prevents durable oversell. Production designs add reconciliation or a durable workflow; this lab names the gap instead of pretending it has a distributed transaction.
+  </div>
+  <ul>
+    <li>Expiry is cleanup, not a durable timer callback.</li>
+    <li>AOF improves recovery but has explicit durability trade-offs.</li>
+    <li>Redis failure falls back quickly for reads through a bounded client timeout; booking creates fail clearly because the atomic guard is unavailable.</li>
+    <li>Do not label Prometheus metrics with customer IDs or idempotency keys.</li>
+  </ul>
+
+  <footer>Return to <a href="../lessons/0001-see-cache-aside-and-idempotency.html">Lesson 1</a>. Sources are curated in <a href="../RESOURCES.md">RESOURCES.md</a>.</footer>
+</main>
+</body>
+</html>

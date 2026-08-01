@@ -1,0 +1,57 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "percentunit"}},
+      "gridPos": {"h": 7, "w": 6, "x": 0, "y": 0},
+      "id": 1,
+      "targets": [{"expr": "sum(rate(booking_cache_requests_total{result=\"hit\"}[1m])) / clamp_min(sum(rate(booking_cache_requests_total[1m])), 0.001)", "legendFormat": "hit ratio"}],
+      "title": "Cache hit ratio",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s"}},
+      "gridPos": {"h": 7, "w": 12, "x": 6, "y": 0},
+      "id": 2,
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le, backend) (rate(booking_backend_duration_seconds_bucket{operation=\"get_event\"}[1m])))", "legendFormat": "{{backend}} p95"}],
+      "title": "Read backend p95 latency",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 7, "w": 6, "x": 18, "y": 0},
+      "id": 3,
+      "targets": [{"expr": "booking_inventory_remaining", "legendFormat": "seats"}],
+      "title": "Remaining inventory",
+      "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 7},
+      "id": 4,
+      "targets": [{"expr": "sum by (transport, operation, result) (rate(booking_transport_duration_seconds_count[1m]))", "legendFormat": "{{transport}} {{operation}} {{result}}"}],
+      "title": "Request rate",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 7},
+      "id": 5,
+      "targets": [{"expr": "sum by (transport, result) (booking_attempts_total)", "legendFormat": "{{transport}} {{result}}"}],
+      "title": "Booking outcomes",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 42,
+  "tags": ["redis", "learning", "booking"],
+  "templating": {"list": []},
+  "time": {"from": "now-15m", "to": "now"},
+  "title": "Redis Booking Lab",
+  "uid": "redis-booking-lab",
+  "version": 1
+}
